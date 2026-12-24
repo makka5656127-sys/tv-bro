@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-  <string name="app_name">TV Bro: браузер для ТВ</string>
+  <string name="app_name">PiskoTV</string>
   <string name="add">Добавить</string>
   <string name="allow">Разрешить</string>
   <string name="bookmarks">Закладки</string>
