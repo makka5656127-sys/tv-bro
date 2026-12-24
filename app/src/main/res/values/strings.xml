@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TV Bro: TV Web Browser</string>
+    <string name="app_name">PiskoTV</string>
     <string name="app_name_short" translatable="false">TV Bro</string>
     <string name="error">Error</string>
     <string name="ok">OK</string>
