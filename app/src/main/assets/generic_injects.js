@@ -40,3 +40,82 @@ window.addEventListener("mousemove", function(e) {
         }).observe(document.documentElement || document, {childList: true, subtree: true});
     }
 })();
+(function () {
+    if (window.__piskotvForcedFs) return;
+    window.__piskotvForcedFs = true;
+
+    var cssFsVideo = null;
+    var savedCssText = "";
+
+    function exitCssFs() {
+        if (!cssFsVideo) return;
+        cssFsVideo.style.cssText = savedCssText;
+        cssFsVideo = null;
+        savedCssText = "";
+    }
+
+    function enterCssFs(v) {
+        if (cssFsVideo === v) {
+            exitCssFs();
+            return;
+        }
+        exitCssFs();
+        savedCssText = v.style.cssText || "";
+        cssFsVideo = v;
+        v.style.cssText = (savedCssText ? savedCssText + ";" : "") +
+            "position:fixed!important;inset:0!important;top:0!important;left:0!important;" +
+            "width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;" +
+            "z-index:2147483647!important;background:#000!important;object-fit:contain!important;margin:0!important;";
+    }
+
+    function findVideoAtPoint(x, y) {
+        var videos = Array.prototype.slice.call(document.querySelectorAll("video"));
+        var best = null;
+        var bestScore = 0;
+        for (var i = 0; i < videos.length; i++) {
+            var v = videos[i];
+            var r = v.getBoundingClientRect();
+            if (r.width < 160 || r.height < 100) continue;
+            var inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+            if (!inside) continue;
+            var area = r.width * r.height;
+            var score = (!v.paused ? 1e9 : 0) + area;
+            if (score > bestScore) {
+                bestScore = score;
+                best = v;
+            }
+        }
+        return best;
+    }
+
+    document.addEventListener("dblclick", function (e) {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            return;
+        }
+        if (cssFsVideo) {
+            exitCssFs();
+            return;
+        }
+        var v = findVideoAtPoint(e.clientX, e.clientY);
+        if (!v) return;
+        var req = v.requestFullscreen || v.webkitRequestFullscreen;
+        if (req) {
+            try {
+                var p = req.call(v);
+                if (p && typeof p.catch === "function") {
+                    p.catch(function () { enterCssFs(v); });
+                }
+            } catch (_) {
+                enterCssFs(v);
+            }
+        } else {
+            enterCssFs(v);
+        }
+    }, false);
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && cssFsVideo) exitCssFs();
+    }, false);
+})();
