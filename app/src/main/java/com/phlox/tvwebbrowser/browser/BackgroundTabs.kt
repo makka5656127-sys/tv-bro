@@ -20,9 +20,9 @@ object BackgroundTabs {
 
     /** [totalMemory]: the memory the kernel has, a little less than the RAM of the device (0 when unknown) */
     fun limitOf(lowRamDevice: Boolean, totalMemory: Long): Int = when {
-        lowRamDevice || totalMemory < 3 * GIB / 2 -> 1
-        totalMemory < 5 * GIB / 2 -> 2
-        else -> 4
+        lowRamDevice || totalMemory < 2 * GIB -> 0
+        totalMemory < 7 * GIB / 2 -> 1
+        else -> 2
     }
 
     /**
