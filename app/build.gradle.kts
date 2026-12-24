@@ -13,7 +13,7 @@ android {
     namespace = "com.phlox.tvwebbrowser"
 
     defaultConfig {
-        applicationId = "com.phlox.tvwebbrowser"
+        applicationId = "com.piskotv.browser"
         versionCode = 89
         versionName = "3.2.1"
     }
@@ -60,7 +60,7 @@ android {
         create("generic") {
             dimension = "appstore"
             isDefault = true
-            buildConfigField("Boolean", "BUILT_IN_AUTO_UPDATE", "true")
+            buildConfigField("Boolean", "BUILT_IN_AUTO_UPDATE", "false")
             pictureInPicture(true)
         }
         create("google") {
