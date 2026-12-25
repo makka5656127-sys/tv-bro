@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class NativePlayer(context: Context) {
     private val context = context.applicationContext
+    private val positionsPrefs = context.getSharedPreferences("piskotv_video_positions", Context.MODE_PRIVATE)
+    private var lastSavedAtMs = 0L
 
     /** What the screen of the player shows */
     data class State(
@@ -82,6 +84,41 @@ class NativePlayer(context: Context) {
     var ownFrameRate = false
         private set
 
+    private fun positionKey(video: PageVideo): String {
+        val page = video.pageUrl.substringBefore("#")
+        val title = video.title?.trim().orEmpty()
+        val host = runCatching { page.toUri().host.orEmpty() }.getOrDefault("")
+        return if (title.isNotEmpty() && host.isNotEmpty()) {
+            "t:$host|$title"
+        } else if (page.isNotBlank()) {
+            "p:$page"
+        } else {
+            "u:${video.url.substringBefore("?")}"
+        }
+    }
+
+    private fun loadSavedPosition(video: PageVideo): Double =
+        positionsPrefs.getLong(positionKey(video), 0L) / 1000.0
+
+    private fun saveCurrentPosition(force: Boolean = false) {
+        val p = player ?: return
+        val v = video ?: return
+        if (p.isCurrentMediaItemLive) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastSavedAtMs < 5000L) return
+        lastSavedAtMs = now
+        val posMs = p.currentPosition
+        val durMs = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+        val key = positionKey(v)
+        val editor = positionsPrefs.edit()
+        if (p.playbackState == Player.STATE_ENDED || (durMs != null && posMs >= (durMs * 0.95).toLong())) {
+            editor.remove(key)
+        } else if (posMs >= 5000L) {
+            editor.putLong(key, posMs)
+        }
+        editor.apply()
+    }
+
     /**
      * Plays [video] from [startPosition] seconds; [cookies]: of the engine, for the address of the video.
      * [ownFrameRate]: the app switches the mode of the display itself ([FrameRateSwitcher]), so the player does
@@ -115,7 +152,8 @@ class NativePlayer(context: Context) {
         val item = MediaItem.Builder().setUri(video.url).setMimeType(mimeType(video.kind))
             .setSubtitleConfigurations(subtitleConfigurations(video))
             .build()
-        player.setMediaItem(item, (startPosition * 1000).toLong().coerceAtLeast(0))
+        val effectiveStart = if (startPosition > 0.0) startPosition else loadSavedPosition(video).takeIf { it >= 5.0 } ?: 0.0
+        player.setMediaItem(item, (effectiveStart * 1000).toLong().coerceAtLeast(0))
         player.playWhenReady = true
         player.prepare()
         update()
@@ -140,6 +178,7 @@ class NativePlayer(context: Context) {
     }
 
     fun pause() {
+        saveCurrentPosition(force = true)
         player?.pause()
     }
 
@@ -201,6 +240,7 @@ class NativePlayer(context: Context) {
 
     /** Stops the playback and frees the decoders; [state] becomes null */
     fun release() {
+        saveCurrentPosition(force = true)
         handler.removeCallbacks(refresh)
         player?.removeListener(listener)
         player?.release()
@@ -243,6 +283,7 @@ class NativePlayer(context: Context) {
                 ?.let { it.width * it.pixelWidthHeightRatio / it.height },
             firstFrame = firstFrame,
         )
+        saveCurrentPosition(force = false)
     }
 
     companion object {
