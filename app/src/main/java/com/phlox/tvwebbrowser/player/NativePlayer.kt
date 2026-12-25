@@ -85,7 +85,7 @@ class NativePlayer(context: Context) {
         private set
 
     private fun positionKey(video: PageVideo): String {
-        val page = video.pageUrl.substringBefore("#")
+        val page = video.pageUrl?.substringBefore("#").orEmpty()
         val title = video.title?.trim().orEmpty()
         val host = runCatching { page.toUri().host.orEmpty() }.getOrDefault("")
         return if (title.isNotEmpty() && host.isNotEmpty()) {
