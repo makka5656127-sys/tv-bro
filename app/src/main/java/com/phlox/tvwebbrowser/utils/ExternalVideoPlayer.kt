@@ -23,13 +23,24 @@ object ExternalVideoPlayer {
     const val NOVA_PACKAGE = "org.courville.nova"
 
     /** @return false if no player app is installed */
-    fun open(context: Context, video: PageVideo, cookies: String?, startPositionMs: Long = 0L): Boolean =
-        DownloadFileActions.start(context, intent(video, cookies, startPositionMs))
+    fun open(context: Context, video: PageVideo, cookies: String?, startPositionMs: Long = 0L): Boolean {
+        if (DownloadFileActions.start(context, intent(video, cookies, startPositionMs))) return true
+        val fallback = intent(video, cookies, startPositionMs).apply {
+            setDataAndType(Uri.parse(video.url), "video/*")
+        }
+        return DownloadFileActions.start(context, fallback)
+    }
 
     /** Tries to open [video] in Nova Video Player, falling back to the default chooser if not installed */
     fun openInNova(context: Context, video: PageVideo, cookies: String?, startPositionMs: Long = 0L): Boolean {
         val novaIntent = intent(video, cookies, startPositionMs).setPackage(NOVA_PACKAGE)
-        return DownloadFileActions.start(context, novaIntent) || open(context, video, cookies, startPositionMs)
+        if (DownloadFileActions.start(context, novaIntent)) return true
+        val novaFallback = intent(video, cookies, startPositionMs).apply {
+            setDataAndType(Uri.parse(video.url), "video/*")
+            setPackage(NOVA_PACKAGE)
+        }
+        if (DownloadFileActions.start(context, novaFallback)) return true
+        return open(context, video, cookies, startPositionMs)
     }
 
     fun intent(video: PageVideo, cookies: String?, startPositionMs: Long = 0L): Intent {
