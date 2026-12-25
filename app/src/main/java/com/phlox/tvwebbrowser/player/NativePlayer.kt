@@ -17,6 +17,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.phlox.tvwebbrowser.activity.main.VideoModeController
@@ -25,6 +26,7 @@ import com.phlox.tvwebbrowser.utils.ExternalVideoPlayer
 import com.phlox.tvwebbrowser.webengine.MediaCommand
 import com.phlox.tvwebbrowser.webengine.MediaState
 import com.phlox.tvwebbrowser.webengine.PageVideo
+import kotlin.math.sign
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +43,9 @@ class NativePlayer(context: Context) {
     private val context = context.applicationContext
     private val positionsPrefs = context.getSharedPreferences("piskotv_video_positions", Context.MODE_PRIVATE)
     private var lastSavedAtMs = 0L
+    private var lastSeekAtMs = 0L
+    private var lastSeekDir = 0
+    private var seekStreak = 0
 
     /** What the screen of the player shows */
     data class State(
@@ -119,6 +124,23 @@ class NativePlayer(context: Context) {
         editor.apply()
     }
 
+    private fun smartSeekStep(direction: Int): Double {
+        val now = SystemClock.elapsedRealtime()
+        if (direction == lastSeekDir && now - lastSeekAtMs < 1500L) {
+            seekStreak++
+        } else {
+            seekStreak = 1
+            lastSeekDir = direction
+        }
+        lastSeekAtMs = now
+        return when {
+            seekStreak <= 2 -> 10.0
+            seekStreak <= 5 -> 30.0
+            seekStreak <= 9 -> 60.0
+            else -> 120.0
+        }
+    }
+
     /**
      * Plays [video] from [startPosition] seconds; [cookies]: of the engine, for the address of the video.
      * [ownFrameRate]: the app switches the mode of the display itself ([FrameRateSwitcher]), so the player does
@@ -141,7 +163,11 @@ class NativePlayer(context: Context) {
             val referer = Referrer.of(frame, spec.uri.toString())
             if (referer == null) spec else spec.withAdditionalHeaders(mapOf(ExternalVideoPlayer.REFERER to referer))
         }
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(20_000, 60_000, 1_500, 4_000)
+            .build()
         val player = ExoPlayer.Builder(context)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, referring)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -149,6 +175,8 @@ class NativePlayer(context: Context) {
         this.player = player
         if (ownFrameRate) player.videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
         player.addListener(listener)
+        val savedSpeed = positionsPrefs.getFloat(KEY_LAST_SPEED, 1f).coerceIn(0.25f, 3f)
+        if (savedSpeed != 1f) player.setPlaybackSpeed(savedSpeed)
         val item = MediaItem.Builder().setUri(video.url).setMimeType(mimeType(video.kind))
             .setSubtitleConfigurations(subtitleConfigurations(video))
             .build()
@@ -188,8 +216,8 @@ class NativePlayer(context: Context) {
             MediaCommand.TOGGLE -> togglePlayback()
             MediaCommand.PLAY -> play()
             MediaCommand.STOP, MediaCommand.PAUSE -> pause()
-            MediaCommand.REWIND -> seekBy(-VideoModeController.STEP)
-            MediaCommand.FAST_FORWARD -> seekBy(VideoModeController.STEP)
+            MediaCommand.REWIND -> seekBy(-smartSeekStep(-1))
+            MediaCommand.FAST_FORWARD -> seekBy(smartSeekStep(1))
         }
     }
 
@@ -228,7 +256,9 @@ class NativePlayer(context: Context) {
     }
 
     fun setSpeed(speed: Float) {
-        player?.setPlaybackSpeed(speed)
+        val clamped = speed.coerceIn(0.25f, 3f)
+        player?.setPlaybackSpeed(clamped)
+        positionsPrefs.edit().putFloat(KEY_LAST_SPEED, clamped).apply()
     }
 
     /** The video starts again from the beginning when it ends; off for each video [open]ed */
@@ -289,6 +319,7 @@ class NativePlayer(context: Context) {
     companion object {
         private const val USER_AGENT = "User-Agent"
         private const val REFRESH_MS = 1000L
+        private const val KEY_LAST_SPEED = "__last_playback_speed__"
 
         /** Streams by their manifests; files by what the server says */
         fun mimeType(kind: PageVideo.Kind): String? = when (kind) {
