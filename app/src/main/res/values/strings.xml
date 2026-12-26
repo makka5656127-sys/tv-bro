@@ -302,7 +302,7 @@
     <string name="no_videos_on_page">No videos found on this page. Videos that the page plays only itself (protected or streamed through its own code) can not be opened in other apps.</string>
     <string name="play_in_built_in_player">Play in TV Bro player</string>
     <!-- the built-in player of the app (its name; on the seek bar of a fullscreen video, after the key cap of Down) -->
-    <string name="built_in_player">TV Bro player</string>
+    <string name="built_in_player">PiskoTV player</string>
     <!-- on the seek bar of the built-in player, after the key cap of Down: the menu it opens -->
     <string name="player_menu_hint">Video settings</string>
     <!-- on the seek bar of a fullscreen video, after the key cap of Up: it shows the cursor for the controls of the page -->
