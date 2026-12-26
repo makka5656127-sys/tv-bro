@@ -492,6 +492,44 @@ class PlayerScreenView @JvmOverloads constructor(
         tracks(R.drawable.ic_audio_track, R.string.player_audio, C.TRACK_TYPE_AUDIO, PlayerTracks.audioTracks(state.tracks, parameters, texts))
         tracks(R.drawable.ic_subtitles, R.string.player_subtitles, C.TRACK_TYPE_TEXT,
             PlayerTracks.subtitles(state.tracks, parameters, texts))
+        val dur = state.media.duration
+        if (dur != null && dur > 0.0 && !state.media.live) {
+            val jumpLabel = "Перемотка"
+            val jumps = listOf(
+                "В начало (0:00)" to 0.0,
+                "−10 мин" to -600.0,
+                "−1 мин" to -60.0,
+                "−30 сек" to -30.0,
+                "+30 сек" to 30.0,
+                "+1 мин" to 60.0,
+                "+5 мин" to 300.0,
+                "+15 мин" to 900.0,
+                "+30 мин" to 1800.0,
+                "+1 час" to 3600.0,
+                "+2 часа" to 7200.0,
+            )
+            rows += PlayerPanelView.Row(
+                R.drawable.ic_speed,
+                jumpLabel,
+                chevron = true,
+            ) {
+                vb.vPanel.push(
+                    PlayerPanelView.Page(
+                        jumpLabel,
+                        null,
+                        jumps.map { (label, delta) ->
+                            PlayerPanelView.Row(null, label) {
+                                val target = if (delta == 0.0) 0.0 else (state.media.position + delta).coerceIn(0.0, dur)
+                                player.seekTo(target)
+                                vb.vPanel.close()
+                            }
+                        },
+                        context.getString(R.string.player_panel_back),
+                        4,
+                    )
+                )
+            }
+        }
         val speed = player.speed
         choice(R.drawable.ic_speed, context.getString(R.string.player_speed), PlayerTracks.speedLabel(speed),
             PlayerTracks.SPEEDS.map { PlayerTracks.speedLabel(it) to (it == speed) }) { player.setSpeed(PlayerTracks.SPEEDS[it]) }
